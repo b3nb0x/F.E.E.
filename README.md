@@ -4,7 +4,7 @@
   <img src="assets/banner.png" alt="F.E.E. – Paragraph gegen Richterhammer im epischen Showdown" width="720">
 </p>
 
-**F.E.E. ist ein Rechts-Addon für KI-Agenten** – spezialisiert auf deutsches Recht: Gesetze, Rechtsprechung (u. a. BGH), Verfahrensarten, Vorabberatung, Mandatsverwaltung und Dokumentenverarbeitung.
+**F.E.E. ist ein Rechts-Addon für KI-Agenten – als MCP-Server und als Skill-Paket** – spezialisiert auf deutsches Recht: Gesetze, Rechtsprechung (u. a. BGH), Verfahrensarten, Vorabberatung, Mandatsverwaltung und Dokumentenverarbeitung.
 
 > ⚠️ **Wichtiger Hinweis:** F.E.E. ist ein Recherche- und Analyse-Werkzeug. Es ersetzt **keine Rechtsberatung** im Sinne des RDG. Alle Ausgaben sind unverbindliche Informationen und Orientierung – keine verbindliche Rechtsauskunft. Jede Antwort des Agenten endet deshalb mit einem entsprechenden Hinweis.
 
@@ -17,9 +17,46 @@
 | **KI-Agent** | Ein Chat-Programm mit Fähigkeiten über das reine Schreiben hinaus – es kann im Internet recherchieren, Dateien lesen und Befehle ausführen. Beispiele: **Hermes**, **Claude Code**, **Codex**, **Vibe**. |
 | **Skill** | Eine Anleitung (Markdown-Datei), die dem Agenten beibringt, **wie** er eine bestimmte Aufgabe löst – z. B. „wie recherchiere ich ein BGH-Urteil korrekt". |
 | **Plugin / Addon** | Ein installierbares Paket, das dem Agenten neue Fähigkeiten (Skills, Befehle) hinzufügt. **F.E.E. ist genau das: ein Rechts-Plugin.** |
+| **MCP** | Das *Model Context Protocol* – eine Art „USB-Stecker für KI-Agenten". Ein MCP-Server stellt Werkzeuge und Wissen bereit, und **jeder** MCP-fähige Agent kann ihn nutzen. **F.E.E. bringt so einen Server mit.** |
+| **Agent (Rolle)** | Eine feste Rolle mit eigener Arbeitsanweisung, z. B. „Mandatsaufnahme" oder „Dokumentenprüfung". |
 | **Mandat** | Ein einzelner Fall/Auftrag (z. B. „Kündigungsschutzklage Herr Mustermann"). F.E.E. verwaltet mehrere Mandate getrennt – wie Aktenordner in einer Kanzlei. |
 
 **Konkret gesagt:** Du installierst F.E.E. einmal in deinen Agenten – und ab dann kannst du den Agenten fragen: *„Wie ist die Kündigungsfrist bei meiner Wohnung?"* oder *„Analysiere diese Kündigung!"* – und er antwortet wie ein gut vorbereiteter juristischer Assistent: mit Gesetzeszitaten, Urteilen, Fristen-Warnungen und klaren nächsten Schritten.
+
+<p align="center">
+  <img src="assets/bausteine.svg" alt="Bausteine: ECC-Aufbau (Skills, Befehle, Instincts, Memory) und agency-agents-Rollen ergeben den F.E.E.-MCP-Server für alle Agenten" width="820">
+</p>
+
+---
+
+## 🧩 So funktioniert F.E.E. als MCP-Server
+
+<p align="center">
+  <img src="assets/architektur.svg" alt="Architektur: Agent spricht per MCP mit dem Server fee, der Skills, Agenten, Befehle und den lokalen Mandaten-Ordner bereitstellt" width="820">
+</p>
+
+Der Server (`mcp/fee_mcp.py`) braucht **nur `python3`** – keine weiteren Pakete, kein Docker, kein Internet. Der Agent startet ihn selbst im Hintergrund.
+
+| Was der Server anbietet | Inhalt |
+|---|---|
+| **Tools** | `fee_inhalt` (Skill, Agent oder Regel lesen) · `fee_suche` (Volltextsuche) · `mandat_liste` · `mandat_anlegen` · `fristen_uebersicht` (alle Fristen aller Fälle, nach Datum sortiert) |
+| **Prompts** | alle Befehle (`fee`, `recht`, `urteil`, `verfahren`, `vorabcheck`, `mandant`) und alle Agenten |
+| **Resources** | jeder Text als `fee://…`, z. B. `fee://skills/01-gesetze-recherche`, `fee://regeln` |
+
+**Von Hand eintragen** (der Installer erledigt das für Claude Code und Codex automatisch):
+
+```bash
+claude mcp add -s user fee -- python3 ~/.claude/plugins/fee/mcp/fee_mcp.py   # Claude Code
+codex mcp add fee -- python3 ~/.codex/skills/fee/mcp/fee_mcp.py              # Codex CLI
+```
+
+Für Cursor, Hermes, Vibe und andere – in die MCP-Konfiguration des Agenten:
+
+```json
+{ "mcpServers": { "fee": { "command": "python3", "args": ["/pfad/zu/fee/mcp/fee_mcp.py"] } } }
+```
+
+Anderer Mandaten-Ordner: Umgebungsvariable `FEE_MANDATE_DIR` setzen (sonst gilt `.fee-config` bzw. `~/FEE-Mandate`).
 
 ---
 
@@ -35,7 +72,8 @@ curl -fsSL https://raw.githubusercontent.com/b3nb0x/F.E.E./main/install.sh | sh
 
 1. **Erkennt dein Betriebssystem** (Ubuntu, Mint, Debian, Fedora, Nobara, Arch, openSUSE …) und passt die Befehle an
 2. **Erkennt deine Agenten** (Hermes, Claude Code, Vibe, Codex, Cursor) und installiert F.E.E. in alle gefundenen
-3. **Legt deinen Mandanten-Ordner an** (Standard: `~/FEE-Mandate` – dort landen später deine Fälle)
+3. **Trägt den MCP-Server ein** (Claude Code, Codex – für andere zeigt er den Befehl an)
+4. **Legt deinen Mandanten-Ordner an** (Standard: `~/FEE-Mandate` – dort landen später deine Fälle)
 
 **Kein Agent installiert?** Kein Problem – der Installer fragt dich, welchen du möchtest, und installiert ihn mit:
 
@@ -93,6 +131,10 @@ Jeder Fall bekommt seinen eigenen Ordner – wie eine physische Akte. Der Name b
 
 ## 💬 So benutzt du F.E.E.
 
+<p align="center">
+  <img src="assets/ablauf.svg" alt="Ablauf einer Frage in fünf Schritten: Frage, Zuordnen, Quellen prüfen, Fall und Fristen, Antwort mit Hinweis" width="820">
+</p>
+
 **Der einfachste Weg – `/fee`:** Schreib einfach deine Frage, der Agent wählt selbst den richtigen Ablauf:
 
 ```
@@ -117,6 +159,19 @@ Jeder Fall bekommt seinen eigenen Ordner – wie eine physische Akte. Der Name b
 3. Ehrliche Risiken und offene Fragen (nicht nur „das wird klappen")
 4. Konkrete nächste Schritte mit Fristen-Hinweis
 5. **Am Ende immer:** der Hinweis, dass es keine anwaltliche Beratung ersetzt
+
+---
+
+## 🤝 Die Agenten (Rollen)
+
+Vier feste Rollen im Format von [agency-agents](https://github.com/msitarzewski/agency-agents) (MIT), übertragen auf deutsches Recht. Im MCP sind sie als Prompts verfügbar, als Dateien liegen sie in `agents/`:
+
+| Agent | Aufgabe | Vorbild |
+|---|---|---|
+| **Mandatsaufnahme** (`fee-mandatsaufnahme`) | Sachverhalt, Beteiligte, dringende Fristen erfassen, Mandat anlegen | Legal Client Intake |
+| **Dokumentenprüfung** (`fee-dokumentenpruefung`) | Verträge, Kündigungen, Bescheide: Zusammenfassung, Klausel-Ampel, Fristen | Legal Document Review |
+| **Compliance-Prüfung** (`fee-compliance`) | DSGVO, TDDDG, Impressum, HinSchG, GwG, LkSG, AI Act – Lückenanalyse | Legal Compliance Checker |
+| **Rechtsrecherche** (`fee-rechtsrecherche`) | Normen mit Stand, nur verifizierte Urteile, transparente Auslegung | ECC-Prinzip „Recherche vor Antwort" |
 
 ---
 
@@ -202,16 +257,20 @@ F.E.E. zwingt den Agenten, **amtliche Quellen zu prüfen**, statt aus dem Gedäc
 
 ```
 F.E.E.
-├── install.sh            # 1-Befehl-Installer (Distro- & Agent-Erkennung)
+├── install.sh            # 1-Befehl-Installer (Distro- & Agent-Erkennung, MCP-Eintrag)
+├── mcp/fee_mcp.py        # MCP-Server (stdio, nur Python-Standardbibliothek)
+├── agents/               # 4 Rollen-Agenten im agency-agents-Format
+├── tests/                # Selbsttest des MCP-Servers: python3 -m unittest discover tests
 ├── AGENTS.md             # zentrale Agenten-Verhaltensregeln
-├── plugin.json           # Plugin-Manifest (17 Skills)
+├── plugin.json           # Plugin-Manifest (Skills, Agenten, MCP)
 ├── commands/             # Slash-Commands (/fee, /recht, /urteil, /verfahren, /vorabcheck, /mandant)
-├── skills/               # 17 Skills (00–16)
+├── skills/               # 17 Skills (00–16) + 4 Aufruf-Skills (17–20)
 ├── knowledge/            # Referenz: Rechtsquellen, Verfahrensübersicht, Zitierweise
 ├── memory/               # Memory-Vorlagen, Instincts, Mandats-Registry
+├── assets/               # Banner und Erklärbilder
 └── security/             # Grenzen der Rechtsdienstleistung, Haftungshinweis-System
 ```
 
 ## Lizenz
 
-MIT
+MIT. Der Aufbau orientiert sich an [Everything Claude Code (ECC)](https://github.com/affaan-m/everything-claude-code), die Rollen-Agenten an [agency-agents](https://github.com/msitarzewski/agency-agents) (beide MIT).

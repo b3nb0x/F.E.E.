@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="300" viewBox="0 0 960 300" role="img" aria-label="Ablauf einer Anfrage in fünf Schritten: Frage, Zuordnung, Quellen prüfen, Fall und Fristen, Antwort mit Hinweis" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="pf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#f5d47a"/></marker>
+  </defs>
+  <rect width="960" height="300" rx="18" fill="#0d1117"/>
+  <rect x="1" y="1" width="958" height="298" rx="18" fill="none" stroke="#30363d" stroke-width="2"/>
+  <text x="480" y="44" fill="#f5d47a" font-size="24" font-weight="700" text-anchor="middle">Was passiert bei einer Frage?</text>
+  <g font-size="14" text-anchor="middle">
+    <rect x="25"  y="80" width="160" height="150" rx="14" fill="#161b22" stroke="#30363d" stroke-width="2"/>
+    <circle cx="105" cy="108" r="16" fill="#b8860b"/><text x="105" y="113" fill="#0d1117" font-weight="700">1</text>
+    <text x="105" y="148" fill="#e8edf3" font-weight="700">Frage</text>
+    <text x="105" y="174" fill="#8b98a8">„Vermieter hat</text><text x="105" y="194" fill="#8b98a8">gekündigt – Frist?“</text>
+
+    <rect x="210" y="80" width="160" height="150" rx="14" fill="#161b22" stroke="#30363d" stroke-width="2"/>
+    <circle cx="290" cy="108" r="16" fill="#b8860b"/><text x="290" y="113" fill="#0d1117" font-weight="700">2</text>
+    <text x="290" y="148" fill="#e8edf3" font-weight="700">Zuordnen</text>
+    <text x="290" y="174" fill="#8b98a8">/fee wählt Skill</text><text x="290" y="194" fill="#8b98a8">oder Agent</text>
+
+    <rect x="395" y="80" width="160" height="150" rx="14" fill="#161b22" stroke="#b8860b" stroke-width="2.5"/>
+    <circle cx="475" cy="108" r="16" fill="#b8860b"/><text x="475" y="113" fill="#0d1117" font-weight="700">3</text>
+    <text x="475" y="148" fill="#e8edf3" font-weight="700">Quellen prüfen</text>
+    <text x="475" y="174" fill="#8b98a8">Gesetz mit Stand,</text><text x="475" y="194" fill="#8b98a8">Urteil mit Az.</text>
+
+    <rect x="580" y="80" width="160" height="150" rx="14" fill="#161b22" stroke="#30363d" stroke-width="2"/>
+    <circle cx="660" cy="108" r="16" fill="#b8860b"/><text x="660" y="113" fill="#0d1117" font-weight="700">4</text>
+    <text x="660" y="148" fill="#e8edf3" font-weight="700">Fall &amp; Fristen</text>
+    <text x="660" y="174" fill="#8b98a8">im Mandats-Ordner</text><text x="660" y="194" fill="#8b98a8">notieren</text>
+
+    <rect x="765" y="80" width="170" height="150" rx="14" fill="#161b22" stroke="#30363d" stroke-width="2"/>
+    <circle cx="850" cy="108" r="16" fill="#b8860b"/><text x="850" y="113" fill="#0d1117" font-weight="700">5</text>
+    <text x="850" y="148" fill="#e8edf3" font-weight="700">Antwort</text>
+    <text x="850" y="174" fill="#8b98a8">Klartext, Risiken,</text><text x="850" y="194" fill="#8b98a8">nächste Schritte</text>
+  </g>
+  <g stroke="#f5d47a" stroke-width="3" marker-end="url(#pf)">
+    <line x1="187" y1="155" x2="206" y2="155"/><line x1="372" y1="155" x2="391" y2="155"/>
+    <line x1="557" y1="155" x2="576" y2="155"/><line x1="742" y1="155" x2="761" y2="155"/>
+  </g>
+  <text x="480" y="270" fill="#8b98a8" font-size="13" text-anchor="middle">⚠️ Jede Antwort endet mit dem Hinweis: keine Rechtsberatung, Fristen anwaltlich prüfen lassen.</text>
+</svg>

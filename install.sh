@@ -25,6 +25,7 @@ MANDATE_DIR="${FEE_MANDATE_DIR:-$HOME/FEE-Mandate}"
 ACTION="install"
 WANT_AGENT=""
 INSTALL_DEPS=0
+MANDATE_DIR_SET=0
 
 # ---------------------------------------------------------------- Erkennung
 
@@ -185,6 +186,27 @@ install_to_agent() {
     # Mandats-Basisordner anlegen (pro Agent identisch, zentral konfigurierbar)
     mkdir -p "$MANDATE_DIR"
     printf 'mandate_dir=%s\n' "$MANDATE_DIR" > "$DEST/.fee-config"
+    register_mcp "$AGENT" "$DEST"
+}
+
+register_mcp() {
+    # F.E.E. als MCP-Server beim Agenten eintragen (braucht nur python3).
+    AGENT="$1"; SERVER="$2/mcp/fee_mcp.py"
+    if ! command -v python3 >/dev/null 2>&1; then
+        echo "   (MCP übersprungen: python3 fehlt – Skills funktionieren trotzdem)"
+        return 0
+    fi
+    case "$AGENT" in
+        claude) command -v claude >/dev/null 2>&1 && {
+                    claude mcp remove -s user fee >/dev/null 2>&1 || true
+                    claude mcp add -s user fee -- python3 "$SERVER" >/dev/null && echo "   MCP-Server 'fee' in Claude Code eingetragen"
+                    return 0; } ;;
+        codex)  command -v codex >/dev/null 2>&1 && {
+                    codex mcp remove fee >/dev/null 2>&1 || true
+                    codex mcp add fee -- python3 "$SERVER" >/dev/null && echo "   MCP-Server 'fee' in Codex eingetragen"
+                    return 0; } ;;
+    esac
+    echo "   MCP von Hand eintragen ($AGENT): Befehl  python3 $SERVER"
 }
 
 setup_mandate_base() {
@@ -253,9 +275,14 @@ do_update() {
         DEST="$(agent_dest "$A")"
         if [ -d "$DEST" ]; then
             echo ">> Aktualisiere $DEST"
+            # bisherigen Mandaten-Ordner behalten (ohne --mandate-dir)
+            OLD_DIR="$(sed -n 's/^mandate_dir=//p' "$DEST/.fee-config" 2>/dev/null || true)"
+            [ "$MANDATE_DIR_SET" = "0" ] && [ -n "$OLD_DIR" ] && MANDATE_DIR="$OLD_DIR"
             rm -rf "$DEST"
             cp -r "$TMPDIR_FEE/repo" "$DEST"
             rm -rf "$DEST/.git"
+            printf 'mandate_dir=%s\n' "$MANDATE_DIR" > "$DEST/.fee-config"
+            register_mcp "$A" "$DEST"
         fi
     done
     echo ">> Update fertig."
@@ -269,6 +296,8 @@ do_uninstall() {
             rm -rf "$DEST"
         fi
     done
+    command -v claude >/dev/null 2>&1 && claude mcp remove -s user fee >/dev/null 2>&1 || true
+    command -v codex  >/dev/null 2>&1 && codex mcp remove fee >/dev/null 2>&1 || true
     echo ">> F.E.E. entfernt. Mandaten-Ordner ($MANDATE_DIR) bleibt unangetastet."
 }
 
@@ -279,7 +308,7 @@ while [ $# -gt 0 ]; do
         --agent)       WANT_AGENT="$2"; shift 2 ;;
         --agent=*)     WANTAGENT="${1#*=}"; WANT_AGENT="$WANTAGENT"; shift ;;
         --deps)        INSTALL_DEPS=1; shift ;;
-        --mandate-dir) MANDATE_DIR="$2"; shift 2 ;;
+        --mandate-dir) MANDATE_DIR="$2"; MANDATE_DIR_SET=1; shift 2 ;;
         --update)      ACTION="update"; shift ;;
         --uninstall)   ACTION="uninstall"; shift ;;
         --install-agent) AGENT_TO_INSTALL="$2"; shift 2 ;;

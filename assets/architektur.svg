@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="440" viewBox="0 0 960 440" role="img" aria-label="Architektur: KI-Agent verbindet sich über MCP mit dem F.E.E.-Server, der Skills, Agenten, Befehle, Wissen und den Mandaten-Ordner bereitstellt" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="pf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#f5d47a"/></marker>
+  </defs>
+  <rect width="960" height="440" rx="18" fill="#0d1117"/>
+  <rect x="1" y="1" width="958" height="438" rx="18" fill="none" stroke="#30363d" stroke-width="2"/>
+  <text x="480" y="44" fill="#f5d47a" font-size="24" font-weight="700" text-anchor="middle">So arbeitet F.E.E. als MCP-Server</text>
+
+  <!-- Agenten -->
+  <rect x="30" y="80" width="230" height="300" rx="14" fill="#161b22" stroke="#30363d" stroke-width="2"/>
+  <text x="145" y="112" fill="#e8edf3" font-size="18" font-weight="700" text-anchor="middle">1 · Dein KI-Agent</text>
+  <g fill="#8b98a8" font-size="15" text-anchor="middle">
+    <rect x="55" y="132" width="180" height="34" rx="8" fill="#21262d"/><text x="145" y="154" fill="#e8edf3">Claude Code</text>
+    <rect x="55" y="174" width="180" height="34" rx="8" fill="#21262d"/><text x="145" y="196" fill="#e8edf3">Codex CLI</text>
+    <rect x="55" y="216" width="180" height="34" rx="8" fill="#21262d"/><text x="145" y="238" fill="#e8edf3">Hermes</text>
+    <rect x="55" y="258" width="180" height="34" rx="8" fill="#21262d"/><text x="145" y="280" fill="#e8edf3">Cursor · Vibe · …</text>
+    <text x="145" y="330">du fragst im Chat –</text>
+    <text x="145" y="350">der Agent holt sich F.E.E.</text>
+  </g>
+
+  <line x1="262" y1="230" x2="338" y2="230" stroke="#f5d47a" stroke-width="3" marker-end="url(#pf)"/>
+  <line x1="338" y1="250" x2="262" y2="250" stroke="#8b98a8" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#pf)"/>
+  <text x="300" y="215" fill="#f5d47a" font-size="13" text-anchor="middle">MCP</text>
+  <text x="300" y="275" fill="#8b98a8" font-size="12" text-anchor="middle">stdio</text>
+
+  <!-- Server -->
+  <rect x="340" y="80" width="280" height="300" rx="14" fill="#161b22" stroke="#b8860b" stroke-width="2.5"/>
+  <text x="480" y="112" fill="#f5d47a" font-size="18" font-weight="700" text-anchor="middle">2 · MCP-Server „fee“</text>
+  <text x="480" y="134" fill="#8b98a8" font-size="13" text-anchor="middle">mcp/fee_mcp.py · nur python3</text>
+  <g font-size="14">
+    <rect x="362" y="150" width="236" height="62" rx="8" fill="#21262d"/>
+    <text x="376" y="173" fill="#e8edf3" font-weight="700">Tools</text>
+    <text x="376" y="196" fill="#8b98a8">Lesen · Suche · Mandate · Fristen</text>
+    <rect x="362" y="222" width="236" height="62" rx="8" fill="#21262d"/>
+    <text x="376" y="245" fill="#e8edf3" font-weight="700">Prompts</text>
+    <text x="376" y="268" fill="#8b98a8">/fee, /recht, … und 4 Agenten</text>
+    <rect x="362" y="294" width="236" height="62" rx="8" fill="#21262d"/>
+    <text x="376" y="317" fill="#e8edf3" font-weight="700">Resources</text>
+    <text x="376" y="340" fill="#8b98a8">alle Texte als fee://…</text>
+  </g>
+
+  <line x1="622" y1="180" x2="698" y2="150" stroke="#f5d47a" stroke-width="3" marker-end="url(#pf)"/>
+  <line x1="622" y1="300" x2="698" y2="320" stroke="#f5d47a" stroke-width="3" marker-end="url(#pf)"/>
+
+  <!-- Inhalte -->
+  <rect x="700" y="80" width="230" height="170" rx="14" fill="#161b22" stroke="#30363d" stroke-width="2"/>
+  <text x="815" y="112" fill="#e8edf3" font-size="18" font-weight="700" text-anchor="middle">3 · Wissen</text>
+  <g fill="#8b98a8" font-size="14">
+    <text x="722" y="140">• 21 Skills (Recht, OSINT)</text>
+    <text x="722" y="164">• 4 Agenten (Rollen)</text>
+    <text x="722" y="188">• 6 Befehle</text>
+    <text x="722" y="212">• Quellen &amp; Instincts</text>
+    <text x="722" y="236">• Haftungshinweise</text>
+  </g>
+  <rect x="700" y="270" width="230" height="110" rx="14" fill="#161b22" stroke="#30363d" stroke-width="2"/>
+  <text x="815" y="302" fill="#e8edf3" font-size="18" font-weight="700" text-anchor="middle">4 · Deine Fälle</text>
+  <text x="815" y="328" fill="#8b98a8" font-size="14" text-anchor="middle">~/FEE-Mandate/</text>
+  <text x="815" y="352" fill="#8b98a8" font-size="13" text-anchor="middle">bleibt lokal auf deinem Rechner</text>
+
+  <text x="480" y="414" fill="#8b98a8" font-size="13" text-anchor="middle">Der Server sendet nichts ins Internet – Recherche im Web macht der Agent selbst, nach den F.E.E.-Regeln.</text>
+</svg>

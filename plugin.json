@@ -1,7 +1,7 @@
 {
   "name": "F.E.E. – Fully Examine Everything",
-  "version": "0.1.0",
-  "description": "Rechts-Addon für Agenten: Gesetze, Rechtsprechung (u. a. BGH), Verfahrensarten und Vorabberatung im deutschen Recht – als Skills, Instincts und Memory, ECC-inspiriert.",
+  "version": "0.2.0",
+  "description": "Rechts-Addon für Agenten: Gesetze, Rechtsprechung (u. a. BGH), Verfahrensarten und Vorabberatung im deutschen Recht – als MCP-Server und Skills, mit Rollen-Agenten (agency-agents-Format), Instincts und Memory, ECC-inspiriert.",
   "skills": [
     "skills/00-rechtsanwalt-grundwissen",
     "skills/01-gesetze-recherche",
@@ -24,5 +24,19 @@
     "skills/18-cmd-recht",
     "skills/19-cmd-urteil",
     "skills/20-cmd-vorabcheck"
-  ]
+  ],
+  "agents": [
+    "agents/fee-mandatsaufnahme.md",
+    "agents/fee-dokumentenpruefung.md",
+    "agents/fee-compliance.md",
+    "agents/fee-rechtsrecherche.md"
+  ],
+  "mcpServers": {
+    "fee": {
+      "command": "python3",
+      "args": [
+        "mcp/fee_mcp.py"
+      ]
+    }
+  }
 }
