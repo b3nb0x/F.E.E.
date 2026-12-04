@@ -1,0 +1,21 @@
+# Start:  FEE_TOKEN=$(openssl rand -hex 24) docker compose up -d   (oder Token in .env eintragen)
+services:
+  fee-mcp:
+    build: .
+    image: fee-mcp:local
+    container_name: fee-mcp
+    restart: unless-stopped
+    ports:
+      # FEE_BIND=<LAN-IP> bindet nur ans Heimnetz (empfohlen bei NAS mit VPN/öffentlicher Schnittstelle)
+      - "${FEE_BIND:-0.0.0.0}:${FEE_PORT:-8790}:8080"
+    environment:
+      FEE_TOKEN: ${FEE_TOKEN:?FEE_TOKEN in .env setzen (mind. 16 Zeichen)}
+      FEE_ALLOWED_ORIGINS: ${FEE_ALLOWED_ORIGINS:-}
+    # Mandaten-Ordner: lokaler Ordner oder NAS-Pfad, z. B. FEE_DATEN=/volume1/FEE
+    volumes:
+      - ${FEE_DATEN:-./daten}:/daten
+    user: "${FEE_UID:-1000}:${FEE_GID:-1000}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m

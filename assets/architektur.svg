@@ -21,12 +21,12 @@
   <line x1="262" y1="230" x2="338" y2="230" stroke="#f5d47a" stroke-width="3" marker-end="url(#pf)"/>
   <line x1="338" y1="250" x2="262" y2="250" stroke="#8b98a8" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#pf)"/>
   <text x="300" y="215" fill="#f5d47a" font-size="13" text-anchor="middle">MCP</text>
-  <text x="300" y="275" fill="#8b98a8" font-size="12" text-anchor="middle">stdio</text>
+  <text x="300" y="275" fill="#8b98a8" font-size="12" text-anchor="middle">stdio · HTTP</text>
 
   <!-- Server -->
   <rect x="340" y="80" width="280" height="300" rx="14" fill="#161b22" stroke="#b8860b" stroke-width="2.5"/>
   <text x="480" y="112" fill="#f5d47a" font-size="18" font-weight="700" text-anchor="middle">2 · MCP-Server „fee“</text>
-  <text x="480" y="134" fill="#8b98a8" font-size="13" text-anchor="middle">mcp/fee_mcp.py · nur python3</text>
+  <text x="480" y="134" fill="#8b98a8" font-size="13" text-anchor="middle">mcp/fee_mcp.py · python3 oder Docker</text>
   <g font-size="14">
     <rect x="362" y="150" width="236" height="62" rx="8" fill="#21262d"/>
     <text x="376" y="173" fill="#e8edf3" font-weight="700">Tools</text>

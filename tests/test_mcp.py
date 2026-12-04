@@ -66,7 +66,70 @@ class McpTest(unittest.TestCase):
         self.assertIn("31.12.2099", self.call("fristen_uebersicht")["content"][0]["text"])
 
         self.assertEqual(self.rpc("gibtsnicht")["error"]["code"], -32601)
+        self.assertTrue(self.call("mandat_anlegen", anzeigename=123)["isError"])
+        self.assertEqual(self.rpc("tools/call", {"name": "fee_inhalt", "arguments": "x"})["error"]["code"], -32603)
+        self.assertEqual(self.rpc("ping")["result"], {})  # Server lebt noch
         self.assertEqual(self.rpc("tools/call", {"name": "x"})["error"]["code"], -32602)
+
+
+class HttpTest(unittest.TestCase):
+    TOKEN = "test-token-1234567890"
+
+    def setUp(self):
+        import socket
+        with socket.socket() as so:
+            so.bind(("127.0.0.1", 0))
+            self.port = so.getsockname()[1]
+        self.tmp = tempfile.TemporaryDirectory()
+        env = dict(os.environ, FEE_MANDATE_DIR=self.tmp.name, FEE_TOKEN=self.TOKEN)
+        self.proc = subprocess.Popen([sys.executable, str(SERVER), "--http", f"127.0.0.1:{self.port}"],
+                                     env=env, stderr=subprocess.DEVNULL)
+        import time
+        for _ in range(50):
+            try:
+                self.get("/health")
+                return
+            except OSError:
+                time.sleep(0.1)
+
+    def tearDown(self):
+        self.proc.terminate()
+        self.proc.wait(5)
+        self.tmp.cleanup()
+
+    def get(self, pfad):
+        import urllib.request
+        return urllib.request.urlopen(f"http://127.0.0.1:{self.port}{pfad}", timeout=5)
+
+    def post(self, daten, token=TOKEN, **kopf):
+        import urllib.error
+        import urllib.request
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}/mcp", data=json.dumps(daten).encode(),
+                                     headers={"Content-Type": "application/json",
+                                              "Authorization": f"Bearer {token}", **kopf})
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status, r.read()
+        except urllib.error.HTTPError as e:
+            return e.code, e.read()
+
+    def test_http(self):
+        self.assertEqual(json.load(self.get("/health"))["status"], "ok")
+        init = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}}
+        self.assertEqual(self.post(init, token="falsch")[0], 401)
+        self.assertEqual(self.post(init, Origin="http://boese.example")[0], 403)
+        code, body = self.post(init)
+        self.assertEqual((code, json.loads(body)["result"]["serverInfo"]["name"]), (200, "fee"))
+        self.assertEqual(self.post({"jsonrpc": "2.0", "method": "notifications/initialized"})[0], 202)
+        code, body = self.post({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                                "params": {"name": "mandat_anlegen", "arguments": {"anzeigename": "Test"}}})
+        self.assertIn("_M-001_Test", json.loads(body)["result"]["content"][0]["text"])
+
+    def test_ohne_token_kein_start(self):
+        env = dict(os.environ, FEE_TOKEN="")
+        r = subprocess.run([sys.executable, str(SERVER), "--http", "127.0.0.1:0"], env=env,
+                           capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(r.returncode, 0)
 
 
 if __name__ == "__main__":

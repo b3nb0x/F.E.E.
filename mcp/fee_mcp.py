@@ -6,13 +6,15 @@ Stellt bereit:
   Prompts    jeder Slash-Befehl (commands/) und jeder Agent (agents/)
   Resources  alle Skills, Agenten, Befehle, Wissen, Sicherheitsregeln (fee://...)
 
-Start:  python3 mcp/fee_mcp.py      (wird vom Agenten gestartet, nicht von Hand)
+Start:  python3 mcp/fee_mcp.py                      stdio (startet der Agent selbst)
+        python3 mcp/fee_mcp.py --http 0.0.0.0:8080   HTTP, braucht FEE_TOKEN (Docker)
 """
 import datetime
 import json
 import os
 import re
 import sys
+import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -81,6 +83,7 @@ def mandate_dir():
     return Path.home() / "FEE-Mandate"
 
 
+_ANLEGEN = threading.Lock()  # HTTP-Modus: parallele Anfragen dürfen keine Nummer doppelt vergeben
 MANDAT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}_M-(\d+)_")
 
 
@@ -93,6 +96,8 @@ def mandate():
 
 def sicherer_name(name):
     # Vertrauensgrenze: nur Buchstaben, Ziffern, _ und - im Ordnernamen (kein ../, keine Pfade)
+    if not isinstance(name, str):
+        raise ValueError("Anzeigename muss Text sein.")
     name = re.sub(r"\s+", "_", name.strip())
     name = re.sub(r"[^\w-]", "", name)[:60].strip("_-")
     if not name:
@@ -104,9 +109,10 @@ def mandat_anlegen(anzeigename):
     name = sicherer_name(anzeigename)
     basis = mandate_dir()
     basis.mkdir(parents=True, exist_ok=True)
-    nr = max((int(MANDAT_RE.match(p.name).group(1)) for p in mandate()), default=0) + 1
-    ordner = basis / f"{datetime.date.today():%Y-%m-%d}_M-{nr:03d}_{name}"
-    ordner.mkdir()
+    with _ANLEGEN:
+        nr = max((int(MANDAT_RE.match(p.name).group(1)) for p in mandate()), default=0) + 1
+        ordner = basis / f"{datetime.date.today():%Y-%m-%d}_M-{nr:03d}_{name}"
+        ordner.mkdir()
     for unter in ("eingang", "dokumente", "notizen"):
         (ordner / unter).mkdir()
     vorlagen = ROOT / "memory" / "mmandate"
@@ -281,25 +287,92 @@ def behandeln(msg):
     raise LookupError(f"Unbekannte Methode: {m}")
 
 
-def main():
+def antwort_fuer(roh):
+    """Eine JSON-RPC-Nachricht (Text) -> Antwort-dict, oder None bei Benachrichtigungen."""
+    try:
+        msg = json.loads(roh)
+    except json.JSONDecodeError:
+        return {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}
+    if not isinstance(msg, dict) or not isinstance(msg.get("params", {}), dict):
+        return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid Request"}}
+    if "id" not in msg:  # Benachrichtigung (z. B. notifications/initialized): keine Antwort
+        return None
+    try:
+        return {"jsonrpc": "2.0", "id": msg["id"], "result": behandeln(msg)}
+    except LookupError as e:  # KeyError = falscher Parameter, sonst unbekannte Methode
+        code = -32602 if isinstance(e, KeyError) else -32601
+        return {"jsonrpc": "2.0", "id": msg["id"], "error": {"code": code, "message": e.args[0]}}
+    except Exception:  # kaputte Parameter (falsche Typen) dürfen den Server nicht beenden
+        return {"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32603, "message": "Internal error"}}
+
+
+def main_stdio():
     for zeile in sys.stdin:
-        if not zeile.strip():
-            continue
-        try:
-            msg = json.loads(zeile)
-        except json.JSONDecodeError:
-            antwort = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}
-        else:
-            if "id" not in msg:  # Benachrichtigung (z. B. notifications/initialized): keine Antwort
-                continue
+        if zeile.strip() and (antwort := antwort_fuer(zeile)) is not None:
+            sys.stdout.write(json.dumps(antwort, ensure_ascii=False) + "\n")
+            sys.stdout.flush()
+
+
+def main_http(adresse):
+    """Streamable HTTP (zustandslos, nur JSON-Antworten): POST /mcp, GET /health."""
+    import hmac
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    token = os.environ.get("FEE_TOKEN", "")
+    if len(token) < 16:
+        sys.exit("FEE_TOKEN fehlt oder ist kürzer als 16 Zeichen – ohne Zugangsschutz startet der HTTP-Modus nicht.")
+    erlaubt = {o.strip() for o in os.environ.get("FEE_ALLOWED_ORIGINS", "").split(",") if o.strip()}
+    host, _, port = adresse.rpartition(":")
+
+    class Handler(BaseHTTPRequestHandler):
+        server_version = "fee-mcp"
+        timeout = 15  # langsame/offene Verbindungen schließen (Slowloris)
+
+        def _senden(self, code, daten=None):
+            body = json.dumps(daten, ensure_ascii=False).encode() if daten is not None else b""
+            self.send_response(code)
+            if body:
+                self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            if self.path == "/health":
+                return self._senden(200, {"status": "ok", "version": VERSION})
+            # kein SSE-Stream angeboten (laut Spezifikation dann 405)
+            self._senden(405 if self.path == "/mcp" else 404)
+
+        def do_DELETE(self):
+            self._senden(405)
+
+        def do_POST(self):
+            if self.path != "/mcp":
+                return self._senden(404)
+            origin = self.headers.get("Origin")
+            if origin and origin not in erlaubt:  # Schutz vor DNS-Rebinding aus dem Browser
+                return self._senden(403, {"error": "Origin nicht erlaubt"})
+            auth = self.headers.get("Authorization", "")
+            if not hmac.compare_digest(auth.encode(), f"Bearer {token}".encode()):
+                return self._senden(401, {"error": "Bearer-Token fehlt oder falsch"})
             try:
-                antwort = {"jsonrpc": "2.0", "id": msg["id"], "result": behandeln(msg)}
-            except LookupError as e:  # KeyError = falscher Parameter, sonst unbekannte Methode
-                code = -32602 if isinstance(e, KeyError) else -32601
-                antwort = {"jsonrpc": "2.0", "id": msg["id"], "error": {"code": code, "message": e.args[0]}}
-        sys.stdout.write(json.dumps(antwort, ensure_ascii=False) + "\n")
-        sys.stdout.flush()
+                laenge = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                return self._senden(400)
+            if not 0 < laenge <= 1_000_000:
+                return self._senden(413 if laenge else 400)
+            antwort = antwort_fuer(self.rfile.read(laenge).decode("utf-8", "replace"))
+            self._senden(202) if antwort is None else self._senden(200, antwort)
+
+        def log_message(self, fmt, *args):  # keine Inhalte loggen (Mandatsdaten), nur Methode/Status
+            sys.stderr.write("%s %s\n" % (self.command, args[1] if len(args) > 1 else ""))
+
+    print(f"F.E.E. MCP (HTTP) auf {host or '0.0.0.0'}:{port}/mcp · Mandate: {mandate_dir()}", file=sys.stderr, flush=True)
+    ThreadingHTTPServer((host or "0.0.0.0", int(port)), Handler).serve_forever()
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) == 3 and sys.argv[1] == "--http":
+        main_http(sys.argv[2])
+    else:
+        main_stdio()

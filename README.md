@@ -58,6 +58,35 @@ Für Cursor, Hermes, Vibe und andere – in die MCP-Konfiguration des Agenten:
 
 Anderer Mandaten-Ordner: Umgebungsvariable `FEE_MANDATE_DIR` setzen (sonst gilt `.fee-config` bzw. `~/FEE-Mandate`).
 
+### 🐳 Als Docker-Container (für NAS oder Heimserver)
+
+Ein schlanker Container (~75 MB) stellt denselben Server über das Netzwerk bereit. So nutzen **alle Agenten im Heimnetz** eine gemeinsame F.E.E.-Installation und einen gemeinsamen Mandaten-Ordner.
+
+```bash
+git clone https://github.com/b3nb0x/F.E.E..git && cd F.E.E.
+echo "FEE_TOKEN=$(openssl rand -hex 24)" > .env      # Zugangsschlüssel (Pflicht)
+echo "FEE_DATEN=/volume1/FEE" >> .env                 # optional: NAS-Ordner für die Fälle (Standard: ./daten)
+docker compose up -d
+```
+
+| Einstellung (`.env`) | Bedeutung | Standard |
+|---|---|---|
+| `FEE_TOKEN` | Zugangsschlüssel, mind. 16 Zeichen – ohne startet der Container nicht | – |
+| `FEE_DATEN` | Ordner auf dem Host für die Fälle (wird als `/daten` eingebunden) | `./daten` |
+| `FEE_PORT` | Port im Netzwerk | `8790` |
+| `FEE_BIND` | nur auf dieser IP lauschen, z. B. LAN-IP des NAS (empfohlen) | alle |
+| `FEE_UID` / `FEE_GID` | Benutzer, dem der Daten-Ordner gehört (auf NAS oft anders als 1000) | `1000` |
+
+**Agent verbinden** (Adresse anpassen):
+
+```bash
+claude mcp add -s user --transport http fee http://<server-ip>:8790/mcp --header "Authorization: Bearer <FEE_TOKEN>"
+```
+
+Andere Agenten: MCP-Server vom Typ **HTTP** mit Adresse `http://<server-ip>:8790/mcp` und Header `Authorization: Bearer <FEE_TOKEN>`. Status prüfen: `http://<server-ip>:8790/health`.
+
+> 🔒 Der Container läuft ohne Root-Rechte mit schreibgeschütztem System und spricht nur unverschlüsseltes HTTP – **nur im Heimnetz betreiben**, nicht direkt ins Internet freigeben (dafür einen Reverse-Proxy mit HTTPS davorsetzen).
+
 ---
 
 ## 🚀 Installation (Ein Befehl)
@@ -258,7 +287,9 @@ F.E.E. zwingt den Agenten, **amtliche Quellen zu prüfen**, statt aus dem Gedäc
 ```
 F.E.E.
 ├── install.sh            # 1-Befehl-Installer (Distro- & Agent-Erkennung, MCP-Eintrag)
-├── mcp/fee_mcp.py        # MCP-Server (stdio, nur Python-Standardbibliothek)
+├── mcp/fee_mcp.py        # MCP-Server (stdio oder HTTP, nur Python-Standardbibliothek)
+├── Dockerfile            # schlanker Container (HTTP-Modus)
+├── docker-compose.yml    # Start mit Volume und Token
 ├── agents/               # 4 Rollen-Agenten im agency-agents-Format
 ├── tests/                # Selbsttest des MCP-Servers: python3 -m unittest discover tests
 ├── AGENTS.md             # zentrale Agenten-Verhaltensregeln
