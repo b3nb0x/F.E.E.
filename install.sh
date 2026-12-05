@@ -21,6 +21,7 @@ set -eu
 REPO_URL="https://github.com/b3nb0x/F.E.E."
 BRANCH="${FEE_BRANCH:-main}"
 TMPDIR_FEE="$(mktemp -d)"
+trap 'rm -rf "$TMPDIR_FEE"' EXIT
 MANDATE_DIR="${FEE_MANDATE_DIR:-$HOME/FEE-Mandate}"
 ACTION="install"
 WANT_AGENT=""
@@ -94,6 +95,12 @@ agent_dest() {
 # ---------------------------------------------------------------- Download
 
 fetch_repo() {
+    if [ -n "${FEE_SOURCE_DIR:-}" ]; then
+        # lokaler Checkout statt Download (Entwicklung, Tests, Offline-Installation)
+        echo ">> Verwende lokale Quelle: $FEE_SOURCE_DIR"
+        cp -R "$FEE_SOURCE_DIR" "$TMPDIR_FEE/repo"
+        return 0
+    fi
     echo ">> Lade F.E.E. herunter ($BRANCH) ..."
     if command -v git >/dev/null 2>&1; then
         git clone --depth 1 -b "$BRANCH" "$REPO_URL" "$TMPDIR_FEE/repo"
@@ -175,14 +182,42 @@ choose_agent() {
 
 # ---------------------------------------------------------------- Installation
 
+copy_plugin() {
+    # Plugin-Code erneuern, Nutzerdaten in memory/ (Mandate, Registry, Notizen,
+    # Bibliotheks-Index) aber behalten. Erst neben dem Ziel aufbauen und dann
+    # tauschen: bricht ein Schritt ab (set -e), bleibt die alte Installation heil.
+    DEST="$1"
+    NEW="$DEST.neu.$$"
+    rm -rf "$NEW"
+    cp -R "$TMPDIR_FEE/repo" "$NEW"
+    rm -rf "$NEW/.git"
+    if [ -d "$DEST/memory" ]; then
+        mv "$NEW/memory" "$NEW/memory.vorlagen"
+        cp -Rp "$DEST/memory" "$NEW/memory"
+        # neue Vorlagen ergänzen, vorhandene Dateien nie überschreiben
+        (cd "$NEW/memory.vorlagen" && find . -type f) | while IFS= read -r f; do
+            if [ ! -e "$NEW/memory/$f" ]; then
+                mkdir -p "$(dirname "$NEW/memory/$f")"
+                cp -p "$NEW/memory.vorlagen/$f" "$NEW/memory/$f"
+            fi
+        done
+        rm -rf "$NEW/memory.vorlagen"
+    fi
+    if [ -e "$DEST" ]; then
+        mv "$DEST" "$DEST.alt.$$"
+        mv "$NEW" "$DEST"
+        rm -rf "$DEST.alt.$$"
+    else
+        mv "$NEW" "$DEST"
+    fi
+}
+
 install_to_agent() {
     AGENT="$1"
     DEST="$(agent_dest "$AGENT")"
     echo ">> Installiere für Agent: $AGENT -> $DEST"
     mkdir -p "$(dirname "$DEST")"
-    rm -rf "$DEST"
-    cp -r "$TMPDIR_FEE/repo" "$DEST"
-    rm -rf "$DEST/.git"
+    copy_plugin "$DEST"
     # Mandats-Basisordner anlegen (pro Agent identisch, zentral konfigurierbar)
     mkdir -p "$MANDATE_DIR"
     printf 'mandate_dir=%s\n' "$MANDATE_DIR" > "$DEST/.fee-config"
@@ -198,12 +233,20 @@ register_mcp() {
     fi
     case "$AGENT" in
         claude) command -v claude >/dev/null 2>&1 && {
-                    claude mcp remove -s user fee >/dev/null 2>&1 || true
-                    claude mcp add -s user fee -- python3 "$SERVER" >/dev/null && echo "   MCP-Server 'fee' in Claude Code eingetragen"
+                    claude mcp remove -s user fee >/dev/null 2>&1 || true  # darf fehlen
+                    if claude mcp add -s user fee -- python3 "$SERVER" >/dev/null; then
+                        echo "   MCP-Server 'fee' in Claude Code eingetragen"
+                    else
+                        echo "!! MCP-Eintrag in Claude Code fehlgeschlagen – von Hand: claude mcp add -s user fee -- python3 $SERVER" >&2
+                    fi
                     return 0; } ;;
         codex)  command -v codex >/dev/null 2>&1 && {
-                    codex mcp remove fee >/dev/null 2>&1 || true
-                    codex mcp add fee -- python3 "$SERVER" >/dev/null && echo "   MCP-Server 'fee' in Codex eingetragen"
+                    codex mcp remove fee >/dev/null 2>&1 || true  # darf fehlen
+                    if codex mcp add fee -- python3 "$SERVER" >/dev/null; then
+                        echo "   MCP-Server 'fee' in Codex eingetragen"
+                    else
+                        echo "!! MCP-Eintrag in Codex fehlgeschlagen – von Hand: codex mcp add fee -- python3 $SERVER" >&2
+                    fi
                     return 0; } ;;
     esac
     echo "   MCP von Hand eintragen ($AGENT): Befehl  python3 $SERVER"
@@ -266,7 +309,9 @@ do_install() {
     echo "  1. Agent neu starten, dann:  /fee <frage>"
     echo "  2. Erstes Mandat anlegen:    /mandant neu <slug>"
     echo "  3. Mandaten-Ordner:          $MANDATE_DIR"
-    [ "$INSTALL_DEPS" = "1" ] && install_deps
+    if [ "$INSTALL_DEPS" = "1" ]; then
+        install_deps
+    fi
 }
 
 do_update() {
@@ -278,9 +323,7 @@ do_update() {
             # bisherigen Mandaten-Ordner behalten (ohne --mandate-dir)
             OLD_DIR="$(sed -n 's/^mandate_dir=//p' "$DEST/.fee-config" 2>/dev/null || true)"
             [ "$MANDATE_DIR_SET" = "0" ] && [ -n "$OLD_DIR" ] && MANDATE_DIR="$OLD_DIR"
-            rm -rf "$DEST"
-            cp -r "$TMPDIR_FEE/repo" "$DEST"
-            rm -rf "$DEST/.git"
+            copy_plugin "$DEST"
             printf 'mandate_dir=%s\n' "$MANDATE_DIR" > "$DEST/.fee-config"
             register_mcp "$A" "$DEST"
         fi
@@ -289,9 +332,18 @@ do_update() {
 }
 
 do_uninstall() {
+    STAMP="$(date +%Y%m%d-%H%M%S)"
     for A in hermes claude vibe codex cursor; do
         DEST="$(agent_dest "$A")"
         if [ -d "$DEST" ]; then
+            if [ -d "$DEST/memory" ]; then
+                # Memory enthält Mandatsdaten -> sichern statt löschen
+                BACKUP="$HOME/FEE-Backup/$STAMP-$A-memory"
+                mkdir -p "$HOME/FEE-Backup"
+                cp -Rp "$DEST/memory" "$BACKUP"
+                chmod 700 "$HOME/FEE-Backup"
+                echo ">> Memory/Mandate gesichert: $BACKUP"
+            fi
             echo ">> Entferne $DEST"
             rm -rf "$DEST"
         fi

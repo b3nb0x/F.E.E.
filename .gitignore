@@ -1,3 +1,5 @@
 __pycache__/
 .env
 daten/
+# Mandatsdaten nie committen (§ 203 StGB) – nur die Vorlagen sind versioniert
+memory/mmandate/*/

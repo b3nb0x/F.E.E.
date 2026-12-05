@@ -6,8 +6,10 @@ services:
     container_name: fee-mcp
     restart: unless-stopped
     ports:
-      # FEE_BIND=<LAN-IP> bindet nur ans Heimnetz (empfohlen bei NAS mit VPN/öffentlicher Schnittstelle)
-      - "${FEE_BIND:-0.0.0.0}:${FEE_PORT:-8790}:8080"
+      # Standard: nur dieser Rechner. Fürs Heimnetz FEE_BIND=<LAN-IP> setzen –
+      # dann läuft der Token im Klartext übers Netz: nur im vertrauten LAN/VPN
+      # oder hinter einem TLS-Reverse-Proxy betreiben (siehe README).
+      - "${FEE_BIND:-127.0.0.1}:${FEE_PORT:-8790}:8080"
     environment:
       FEE_TOKEN: ${FEE_TOKEN:?FEE_TOKEN in .env setzen (mind. 16 Zeichen)}
       FEE_ALLOWED_ORIGINS: ${FEE_ALLOWED_ORIGINS:-}

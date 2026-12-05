@@ -74,7 +74,7 @@ docker compose up -d
 | `FEE_TOKEN` | Zugangsschlüssel, mind. 16 Zeichen – ohne startet der Container nicht | – |
 | `FEE_DATEN` | Ordner auf dem Host für die Fälle (wird als `/daten` eingebunden) | `./daten` |
 | `FEE_PORT` | Port im Netzwerk | `8790` |
-| `FEE_BIND` | nur auf dieser IP lauschen, z. B. LAN-IP des NAS (empfohlen) | alle |
+| `FEE_BIND` | IP, auf der der Container lauscht. Fürs Heimnetz die LAN-IP des NAS eintragen | `127.0.0.1` (nur dieser Rechner) |
 | `FEE_UID` / `FEE_GID` | Benutzer, dem der Daten-Ordner gehört (auf NAS oft anders als 1000) | `1000` |
 
 **Agent verbinden** (Adresse anpassen):
@@ -96,6 +96,8 @@ Andere Agenten: MCP-Server vom Typ **HTTP** mit Adresse `http://<server-ip>:8790
 ```bash
 curl -fsSL https://raw.githubusercontent.com/b3nb0x/F.E.E./main/install.sh | sh
 ```
+
+> 🔎 Lieber erst ansehen, dann ausführen? `curl -fsSLO https://raw.githubusercontent.com/b3nb0x/F.E.E./main/install.sh && less install.sh && sh install.sh`. Eine feste Version statt `main` installierst du mit `FEE_BRANCH=<tag> sh install.sh`; aus einem lokalen Checkout mit `FEE_SOURCE_DIR=/pfad/zu/F.E.E. sh install.sh`.
 
 **Das macht der Installer automatisch:**
 
@@ -125,8 +127,8 @@ curl -fsSL https://raw.githubusercontent.com/b3nb0x/F.E.E./main/install.sh | sh
 | `sh install.sh --agent hermes` | Nur für einen bestimmten Agenten installieren |
 | `sh install.sh --install-agent claude` | Diesen Agenten installieren + F.E.E. einrichten |
 | `sh install.sh --mandate-dir /pfad` | Anderen Ordner für deine Fälle festlegen |
-| `sh install.sh --update` | F.E.E. auf die neueste Version bringen |
-| `sh install.sh --uninstall` | F.E.E. entfernen (deine Fälle bleiben unangetastet) |
+| `sh install.sh --update` | F.E.E. auf die neueste Version bringen (deine Mandate und Notizen in `memory/` bleiben erhalten) |
+| `sh install.sh --uninstall` | F.E.E. entfernen (Mandaten-Ordner bleibt; `memory/` wird nach `~/FEE-Backup/` gesichert) |
 | `sh install.sh --list-agents` | Nur zeigen, welche Agenten erkannt wurden |
 
 > 💡 **Nach der Installation:** Agenten neu starten (Terminal zu und wieder auf), damit die neuen Skills geladen werden.
