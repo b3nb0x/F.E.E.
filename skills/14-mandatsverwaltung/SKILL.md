@@ -27,7 +27,7 @@ Basisordner konfigurierbar (Installer-Option `--mandate-dir`, Standard `~/FEE-Ma
 
 ```
 ~/FEE-Mandate/
-└── 2026-11-06_M-001_Herr_Mustermann/      ← Datum & Mandats-ID & Anzeigename
+└── 2026-11-06_M-001_Mietsache-Nord/      ← Datum & Mandats-ID & Anzeigename
     ├── MANDAT.md          # Memory des Mandats (Vorlage: vorlage-mandat.md)
     ├── fristen.md
     ├── eingang/           # Original-Dokumente (unverändert)

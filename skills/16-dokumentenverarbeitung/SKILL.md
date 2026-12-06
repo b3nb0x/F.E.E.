@@ -21,7 +21,7 @@ Ziel: Jedes Dokument landet im richtigen Mandats-Ordner, als Original **und** al
 ```
 
 - Mandate-Basis: konfigurierbar über `.fee-config` (Installer: `--mandate-dir`, Standard `~/FEE-Mandate`)
-- Ordnername: Erstellungsdatum + Mandats-ID + Anzeigename, z. B. `2026-11-06_M-001_Herr_Mustermann`
+- Ordnername: Erstellungsdatum + Mandats-ID + Anzeigename, z. B. `2026-11-06_M-001_Mietsache-Nord`
 - Ein Dokument gehört zu **genau einem** Mandat (bei Mehrfachbezug: physisch in das Hauptmandat, im anderen Mandat nur ein Verweis in `MANDAT.md`)
 
 ## Ablauf

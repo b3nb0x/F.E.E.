@@ -141,7 +141,7 @@ Jeder Fall bekommt seinen eigenen Ordner – wie eine physische Akte. Der Name b
 
 ```
 ~/FEE-Mandate/
-└── 2026-11-06_M-001_Herr_Mustermann/
+└── 2026-11-06_M-001_Mietsache-Nord/
     ├── MANDAT.md          ← das "Gedächtnis" des Falls (Sachverhalt, Beteiligte, Stand)
     ├── fristen.md         ← alle Fristen dieses Falls (⚠️ immer anwaltlich verifizieren)
     ├── eingang/           ← deine Original-Dokumente (Kündigung, Vertrag, …) – bleiben unverändert

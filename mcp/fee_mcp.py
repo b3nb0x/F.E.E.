@@ -107,19 +107,31 @@ def sicherer_name(name):
 
 def mandat_anlegen(anzeigename):
     name = sicherer_name(anzeigename)
+    # Vorlagen zuerst lesen: fehlt eine, entsteht kein halbes Mandat mit verbrauchter Nummer
+    vorlagen = ROOT / "memory" / "mmandate"
+    texte = {ziel: lesen(vorlagen / vorlage)
+             for vorlage, ziel in (("vorlage-mandat.md", "MANDAT.md"), ("vorlage-fristen.md", "fristen.md"))}
     basis = mandate_dir()
-    basis.mkdir(parents=True, exist_ok=True)
+    basis.mkdir(parents=True, exist_ok=True, mode=0o700)
     with _ANLEGEN:
         nr = max((int(MANDAT_RE.match(p.name).group(1)) for p in mandate()), default=0) + 1
         ordner = basis / f"{datetime.date.today():%Y-%m-%d}_M-{nr:03d}_{name}"
-        ordner.mkdir()
-    for unter in ("eingang", "dokumente", "notizen"):
-        (ordner / unter).mkdir()
-    vorlagen = ROOT / "memory" / "mmandate"
-    for vorlage, ziel in (("vorlage-mandat.md", "MANDAT.md"), ("vorlage-fristen.md", "fristen.md")):
-        text = lesen(vorlagen / vorlage).replace("<mandats-slug>", ordner.name)
-        text = "\n".join(z for z in text.splitlines() if not z.startswith("> Kopiere"))
-        (ordner / ziel).write_text(text + "\n", encoding="utf-8")
+        ordner.mkdir(mode=0o700)
+    try:
+        os.chmod(ordner, 0o700)  # unabhängig von der umask: Mandatsdaten nur für den Eigentümer
+        for unter in ("eingang", "dokumente", "notizen"):
+            (ordner / unter).mkdir(mode=0o700)
+            os.chmod(ordner / unter, 0o700)
+        for ziel, text in texte.items():
+            text = text.replace("<mandats-slug>", ordner.name)
+            text = "\n".join(z for z in text.splitlines() if not z.startswith("> Kopiere"))
+            fd = os.open(ordner / ziel, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(text + "\n")
+    except BaseException:
+        import shutil
+        shutil.rmtree(ordner, ignore_errors=True)
+        raise
     return ordner
 
 
@@ -223,7 +235,8 @@ TOOLS = {
     "mandat_liste": (tool_mandat_liste, "Listet alle Mandats-Ordner im Mandaten-Ordner.", _schema()),
     "mandat_anlegen": (tool_mandat_anlegen, "Legt einen neuen Mandats-Ordner an "
                        "(Datum_M-NNN_Anzeigename mit MANDAT.md, fristen.md, eingang/, dokumente/, notizen/).",
-                       _schema(["anzeigename"], anzeigename="Anzeigename des Falls, z. B. 'Herr Mustermann'")),
+                       _schema(["anzeigename"], anzeigename="Pseudonym oder Kurzbezeichnung des Falls, kein Klarname "
+                                                        "(der Name steht im Ordnernamen), z. B. 'Mietsache-Nord'")),
     "fristen_uebersicht": (tool_fristen_uebersicht, "Alle datierten Fristen aus allen Mandaten, "
                            "nach Datum sortiert, mit Resttagen. Nur Orientierung.", _schema()),
 }
@@ -326,6 +339,33 @@ def main_stdio():
             sys.stdout.flush()
 
 
+MAX_VERBINDUNGEN = int(os.environ.get("FEE_MAX_CONNECTIONS", "16"))
+
+
+def _server_basis():
+    from http.server import ThreadingHTTPServer
+    return ThreadingHTTPServer
+
+
+class BegrenzterServer(_server_basis()):
+    """ThreadingHTTPServer mit Obergrenze: jede offene Verbindung belegt bis zu 15 s einen
+    Thread - ohne Grenze reichen viele Verbindungen (auch ohne Token) für ein OOM bei 128 MB."""
+    daemon_threads = True
+
+    def __init__(self, *args, **kwargs):
+        self._plaetze = threading.BoundedSemaphore(MAX_VERBINDUNGEN)
+        super().__init__(*args, **kwargs)
+
+    def verify_request(self, request, client_address):
+        return self._plaetze.acquire(blocking=False)  # voll: Verbindung sofort schließen
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._plaetze.release()
+
+
 def main_http(adresse):
     """Streamable HTTP (zustandslos, nur JSON-Antworten): POST /mcp, GET /health."""
     import hmac
@@ -382,7 +422,7 @@ def main_http(adresse):
 
     host = host or "127.0.0.1"  # ohne Angabe nur lokal; Docker übergibt 0.0.0.0 ausdrücklich
     print(f"F.E.E. MCP (HTTP) auf {host}:{port}/mcp · Mandate: {mandate_dir()}", file=sys.stderr, flush=True)
-    ThreadingHTTPServer((host, int(port)), Handler).serve_forever()
+    BegrenzterServer((host, int(port)), Handler).serve_forever()
 
 
 if __name__ == "__main__":
